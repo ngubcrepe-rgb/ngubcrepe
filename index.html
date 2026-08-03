@@ -137,6 +137,12 @@
   }
   .side-item:hover{background:var(--card-alt);}
   .side-item.active{background:var(--card-alt);border-left-color:var(--brand);color:var(--brand-dark);font-weight:600;}
+  .group-chevron{margin-left:auto;font-size:11px;color:var(--muted);}
+  .side-group-children{max-height:0;overflow:hidden;transition:max-height .18s ease;}
+  .side-group-children.open{max-height:240px;}
+  .side-item-sub{padding:8px 12px 8px 20px;font-size:12.5px;gap:9px;}
+  .side-item-sub .sub-ic{width:22px;height:22px;border-radius:6px;background:var(--card-alt);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;}
+  .side-item-sub.active .sub-ic{background:#F0E4D6;}
   .chip-ic{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
   .chip-ic.c1{background:#F0E4D6;}
   .chip-ic.c2{background:var(--sage-bg);}
@@ -266,7 +272,7 @@ const LOGO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZAAAAGQCAYAAACAvzbM
 const defaultConfig = {
   adminPin: "1234",
   staffPin: "0000",
-  categories: ["วัตถุดิบ","วัสดุ","อุปกรณ์"]
+  categories: ["วัตถุดิบ","วัสดุสิ้นเปลือง","อุปกรณ์"]
 };
 
 let state = {
@@ -284,6 +290,7 @@ let state = {
 let ui = {
   tab: 'dashboard',
   sidebarOpen: false,
+  dbGroupOpen: true,
   dashPeriod: 'today',
   sellCart: [],
   sellDate: todayStr(),
@@ -321,8 +328,8 @@ function fmtDateTime(iso){
    2. In the SQL editor, run the contents of supabase-schema.sql (provided alongside this file)
    3. Go to Project Settings > API and copy the "Project URL" and "anon public" key below
    ============================================================================= */
-const SUPABASE_URL = 'https://gaguayyiwpphrnwxtysm.supabase.co';       // e.g. https://xxxxx.supabase.co
-const SUPABASE_ANON_KEY = 'sb_publishable_ckLVDeP6_ugBRJ4rPKC6yQ_K_mvuWMx';
+const SUPABASE_URL = 'YOUR_SUPABASE_PROJECT_URL';       // e.g. https://xxxxx.supabase.co
+const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_PUBLIC_KEY';
 const supabaseClient = (SUPABASE_URL.startsWith('http') && window.supabase)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
@@ -386,6 +393,17 @@ async function loadAll(){
     if(!Array.isArray(i.batchRecipe)) i.batchRecipe = [];
     if(typeof i.batchYield !== 'number') i.batchYield = 0;
   });
+  // migrate: rename old 'วัสดุ' category (used before) to the clearer 'วัสดุสิ้นเปลือง'
+  let categoryRenamed = false;
+  const catIdx = state.config.categories.indexOf('วัสดุ');
+  if(catIdx !== -1){ state.config.categories[catIdx] = 'วัสดุสิ้นเปลือง'; categoryRenamed = true; }
+  state.items.forEach(i=>{ if(i.category==='วัสดุ'){ i.category='วัสดุสิ้นเปลือง'; categoryRenamed = true; } });
+  state.miscExpenses.forEach(e=>{ if(e.category==='วัสดุ'){ e.category='วัสดุสิ้นเปลือง'; categoryRenamed = true; } });
+  if(categoryRenamed){
+    await storageSet('config', state.config);
+    await storageSet('items', state.items);
+    await storageSet('miscExpenses', state.miscExpenses);
+  }
   state.loaded = true;
 }
 
@@ -467,7 +485,7 @@ function totalExpenseIn(period){
   return Object.values(expenseBreakdown(period)).reduce((s,v)=>s+v,0);
 }
 function categoryColorClass(cat){
-  const map = {'วัตถุดิบ':'brand','วัสดุ':'sage','อุปกรณ์':'rust'};
+  const map = {'วัตถุดิบ':'brand','วัสดุสิ้นเปลือง':'sage','อุปกรณ์':'rust'};
   return map[cat] || 'purple';
 }
 function stockStatus(item){
@@ -581,15 +599,46 @@ function pinSubmit(){
 const NAV = [
   {id:'dashboard', label:'แดชบอร์ด', icon:'📊', cc:'c1'},
   {id:'sell', label:'ขาย / รายรับ', icon:'💰', cc:'c2'},
-  {id:'items', label:'วัตถุดิบ/วัสดุ/อุปกรณ์', icon:'📦', cc:'c3'},
   {id:'stock', label:'สต็อกคงเหลือ', icon:'📋', cc:'c10'},
-  {id:'suppliers', label:'ผู้จัดจำหน่าย', icon:'🚚', cc:'c4'},
   {id:'shopping', label:'รายการซื้อของ', icon:'🛒', cc:'c5'},
-  {id:'menus', label:'สูตรเมนู & ต้นทุน', icon:'🍽️', cc:'c6'},
   {id:'expenses', label:'รายจ่าย', icon:'🧾', cc:'c7'},
+  {id:'menus', label:'สูตรเมนู & ต้นทุน', icon:'🍽️', cc:'c6'},
+  {id:'database', label:'ฐานข้อมูล', icon:'🗄️', cc:'c3', group:true, children:[
+    {id:'items', catFilter:'วัตถุดิบ', label:'วัตถุดิบ', icon:'🌾'},
+    {id:'items', catFilter:'วัสดุสิ้นเปลือง', label:'วัสดุสิ้นเปลือง', icon:'🧻'},
+    {id:'items', catFilter:'อุปกรณ์', label:'อุปกรณ์', icon:'🔧'},
+    {id:'suppliers', label:'ผู้จัดจำหน่าย', icon:'🚚'}
+  ]},
   {id:'records', label:'ประวัติ/แก้ไขข้อมูล', icon:'🗂️', cc:'c8'},
   {id:'settings', label:'ตั้งค่า', icon:'⚙️', cc:'c9'}
 ];
+function isNavChildActive(n){
+  return n.group && n.children.some(c => ui.tab===c.id && (c.catFilter===undefined || ui.itemCategoryFilter===c.catFilter));
+}
+function renderNavItem(n){
+  if(n.group){
+    const isOpen = ui.dbGroupOpen;
+    const childActive = isNavChildActive(n);
+    return `
+      <button class="side-item ${childActive && !isOpen ? 'active':''}" onclick="toggleDbGroup()">
+        <span class="chip-ic ${n.cc}">${n.icon}</span>${n.label}
+        <span class="group-chevron">${isOpen?'▾':'▸'}</span>
+      </button>
+      <div class="side-group-children ${isOpen?'open':''}">
+        ${n.children.map(c=>{
+          const active = ui.tab===c.id && (c.catFilter===undefined || ui.itemCategoryFilter===c.catFilter);
+          return `<button class="side-item side-item-sub ${active?'active':''}" onclick="setTab('${c.id}'${c.catFilter?`,'${esc(c.catFilter)}'`:''})">
+            <span class="sub-ic">${c.icon}</span>${c.label}
+          </button>`;
+        }).join('')}
+      </div>`;
+  }
+  return `
+    <button class="side-item ${ui.tab===n.id?'active':''}" onclick="setTab('${n.id}')">
+      <span class="chip-ic ${n.cc}">${n.icon}</span>${n.label}
+    </button>`;
+}
+function toggleDbGroup(){ ui.dbGroupOpen = !ui.dbGroupOpen; render(); }
 function renderAdminShell(){
   let body='';
   if(ui.tab==='dashboard') body = renderDashboard();
@@ -609,10 +658,7 @@ function renderAdminShell(){
     <div class="sidebar ${ui.sidebarOpen?'open':''}" id="sidebarEl">
       <div class="sidebar-logo"><img src="${LOGO}" alt="โลโก้"><div><div class="nm">งับเครป</div><div class="sub">Crepe Shop Admin</div></div></div>
       <div class="side-nav">
-        ${NAV.map(n=>`
-          <button class="side-item ${ui.tab===n.id?'active':''}" onclick="setTab('${n.id}')">
-            <span class="chip-ic ${n.cc}">${n.icon}</span>${n.label}
-          </button>`).join('')}
+        ${NAV.map(renderNavItem).join('')}
       </div>
       <div class="sidebar-foot">
         <div class="role">เข้าสู่ระบบ: 👑 แอดมิน</div>
@@ -636,8 +682,9 @@ function renderAdminShell(){
   </div>`;
 }
 function toggleSidebar(v){ ui.sidebarOpen = v; document.getElementById('sidebarEl')?.classList.toggle('open', v); document.querySelector('.sidebar-overlay')?.classList.toggle('open', v); }
-function setTab(t){
+function setTab(t, catFilter){
   ui.tab=t; ui.sidebarOpen=false;
+  if(catFilter!==undefined) ui.itemCategoryFilter = catFilter;
   if(t==='shopping') autoFillLowStockToCart();
   render(); window.scrollTo(0,0);
 }
@@ -819,9 +866,10 @@ function renderItems(){
   const cats = state.config.categories;
   let list = state.items;
   if(ui.itemCategoryFilter!=='all') list = list.filter(i=>i.category===ui.itemCategoryFilter);
+  const pageTitle = ui.itemCategoryFilter==='all' ? 'ฐานข้อมูล: วัตถุดิบ/วัสดุ/อุปกรณ์ (ทั้งหมด)' : `ฐานข้อมูล: ${ui.itemCategoryFilter}`;
 
   return `
-    ${pageHead('วัตถุดิบ / วัสดุ / อุปกรณ์', `<button class="btn btn-primary" onclick="openItemForm()">+ เพิ่มรายการใหม่</button>`)}
+    ${pageHead(pageTitle, `<button class="btn btn-primary" onclick="openItemForm()">+ เพิ่มรายการใหม่</button>`)}
     <div class="subtabs">
       <div class="subtab ${ui.itemCategoryFilter==='all'?'active':''}" onclick="ui.itemCategoryFilter='all';render();">ทั้งหมด</div>
       ${cats.map(c=>`<div class="subtab ${ui.itemCategoryFilter===c?'active':''}" onclick="ui.itemCategoryFilter='${esc(c)}';render();">${esc(c)}</div>`).join('')}
@@ -829,18 +877,16 @@ function renderItems(){
     <div class="card">
       <div class="table-wrap">
       <table>
-        <tr><th>ชื่อ</th><th>หมวดหมู่</th><th>หน่วย</th><th>สต็อกคงเหลือ</th><th>ต้นทุน/หน่วย</th><th>ผู้จัดจำหน่ายล่าสุด</th><th>จัดการ</th></tr>
-        ${list.length===0 ? `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:26px;">ไม่มีข้อมูล</td></tr>` :
+        <tr><th>ชื่อ</th><th>หมวดหมู่</th><th>หน่วย</th><th>ต้นทุนต่อหน่วย</th><th>ผู้จัดจำหน่าย</th><th>จัดการ</th></tr>
+        ${list.length===0 ? `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:26px;">ไม่มีข้อมูล</td></tr>` :
           list.map(item=>{
             const cost = itemCostPerUnit(item);
             const latest = itemLatestPurchase(item);
-            const status = stockStatus(item);
             const compound = isCompoundItem(item);
             return `<tr class="hoverable">
               <td><b>${esc(item.name)}</b></td>
               <td><span class="badge ${categoryColorClass(item.category)}">${esc(item.category)}</span>${compound?' <span class="badge purple">🧪 สูตรผสม</span>':''}</td>
               <td>${esc(item.unit)}</td>
-              <td><span class="stock-pill ${status}">${item.stock} ${esc(item.unit)}</span></td>
               <td>${cost? `<span class="cost-pill" title="${compound?'คำนวณจากสูตรผสม':'จากราคาซื้อล่าสุด'}">${money(cost)}/${esc(item.unit)}</span>` : '<span class="muted">-</span>'}</td>
               <td>${compound? '<span class="muted">ผสมเอง</span>' : (latest? esc(supplierName(latest.supplierId)) : '<span class="muted">-</span>')}</td>
               <td>
@@ -1135,9 +1181,49 @@ function renderStock(){
   const lowCount = state.items.filter(i=>stockStatus(i)==='low').length;
   const outCount = state.items.filter(i=>stockStatus(i)==='out').length;
 
+  const stockRow = (item)=>{
+    const status = stockStatus(item);
+    const compound = isCompoundItem(item);
+    const cost = itemCostPerUnit(item);
+    return `<tr class="hoverable">
+      <td><b>${esc(item.name)}</b></td>
+      <td style="font-family:'Kanit';font-weight:600;">${item.stock} ${esc(item.unit)}</td>
+      <td>${cost? `<span class="cost-pill" title="${compound?'คำนวณจากสูตรผสม':'จากราคาซื้อล่าสุด'}">${money(cost)}/${esc(item.unit)}</span>` : '<span class="muted">-</span>'}</td>
+      <td>${item.lowStockThreshold ? item.lowStockThreshold+' '+esc(item.unit) : '<span class="muted">ไม่ตั้งค่า</span>'}</td>
+      <td><span class="stock-pill ${status}">${stockStatusLabel(status)}</span></td>
+      <td>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button class="stepbtn" onclick="quickAdjustStock('${item.id}',-1)">−</button>
+          <button class="stepbtn" onclick="quickAdjustStock('${item.id}',1)">+</button>
+          <button class="btn btn-outline btn-sm" onclick="openStockAdjustForm('${item.id}')">ปรับ</button>
+        </div>
+      </td>
+      <td>${compound ? `<button class="btn btn-outline btn-sm" title="รายการนี้เป็นสูตรผสม ให้ใช้ปุ่มผสมสูตรที่หน้าวัตถุดิบแทน" onclick="setTab('items','วัตถุดิบ')">⚗️ ไปผสมสูตร</button>` : `<button class="btn btn-outline btn-sm" onclick="orderItem('${item.id}')">🛒 สั่งซื้อ</button>`}</td>
+      <td><button class="icon-btn" title="ประวัติรายการนี้" onclick="viewStockLog('${item.id}')">🕒</button></td>
+    </tr>`;
+  };
+  const tableHead = `<tr><th>รายการ</th><th>สต็อกคงเหลือ</th><th>ต้นทุน/หน่วย</th><th>แจ้งเตือนต่ำกว่า</th><th>สถานะ</th><th>ปรับสต็อก</th><th>สั่งซื้อ</th><th></th></tr>`;
+
+  let bodyHtml;
+  if(list.length===0){
+    bodyHtml = `<div class="card">${emptyState('📭','ไม่มีข้อมูลตามเงื่อนไขที่เลือก')}</div>`;
+  } else if(ui.stockCategoryFilter==='all'){
+    // grouped by category, so raw materials / consumables / equipment stock stay clearly separated
+    const byCat = {};
+    list.forEach(i=>{ (byCat[i.category] = byCat[i.category]||[]).push(i); });
+    const catOrder = cats.filter(c=>byCat[c]).concat(Object.keys(byCat).filter(c=>!cats.includes(c)));
+    bodyHtml = catOrder.map(cat=>`
+      <div class="card" style="margin-bottom:14px;">
+        <div class="row" style="margin-bottom:8px;"><span class="badge ${categoryColorClass(cat)}" style="font-size:12.5px;">${esc(cat)}</span><span class="muted">${byCat[cat].length} รายการ</span></div>
+        <div class="table-wrap"><table>${tableHead}${byCat[cat].map(stockRow).join('')}</table></div>
+      </div>`).join('');
+  } else {
+    bodyHtml = `<div class="card"><div class="table-wrap"><table>${tableHead}${list.map(stockRow).join('')}</table></div></div>`;
+  }
+
   return `
     ${pageHead('สต็อกคงเหลือ', `<button class="btn btn-outline" onclick="viewStockLog()">🕒 ประวัติการเคลื่อนไหวสต็อก</button>`)}
-    <p class="muted" style="margin-top:-10px;margin-bottom:14px;">สต็อกจะถูกเพิ่มอัตโนมัติเมื่อบันทึกการซื้อ และตัดอัตโนมัติเมื่อขายเมนูที่มีสูตร สามารถปรับปรุงด้วยตนเองได้ (เช่น ของเสีย/นับสต็อกจริง)</p>
+    <p class="muted" style="margin-top:-10px;margin-bottom:14px;">สต็อกจะถูกเพิ่มอัตโนมัติเมื่อบันทึกการซื้อ และตัดอัตโนมัติเมื่อขายเมนูที่มีสูตร สามารถปรับปรุงด้วยตนเองได้ (เช่น ของเสีย/นับสต็อกจริง) แยกสต็อกตามหมวดหมู่ให้ชัดเจนด้านล่าง</p>
     <div class="stat-grid">
       <div class="stat-card"><div class="lbl">รายการทั้งหมด</div><div class="val">${state.items.length}</div></div>
       <div class="stat-card income"><div class="lbl">สต็อกปกติ</div><div class="val">${okCount}</div></div>
@@ -1154,34 +1240,7 @@ function renderStock(){
       <div class="subtab ${ui.stockStatusFilter==='low'?'active':''}" onclick="ui.stockStatusFilter='low';render();">⚠️ ใกล้หมด</div>
       <div class="subtab ${ui.stockStatusFilter==='out'?'active':''}" onclick="ui.stockStatusFilter='out';render();">🚫 หมดสต็อก</div>
     </div>
-    <div class="card">
-      <div class="table-wrap">
-      <table>
-        <tr><th>รายการ</th><th>หมวดหมู่</th><th>สต็อกคงเหลือ</th><th>แจ้งเตือนต่ำกว่า</th><th>สถานะ</th><th>ปรับสต็อก</th><th>สั่งซื้อ</th><th></th></tr>
-        ${list.length===0 ? `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:26px;">ไม่มีข้อมูล</td></tr>` :
-          list.map(item=>{
-            const status = stockStatus(item);
-            const compound = isCompoundItem(item);
-            return `<tr class="hoverable">
-              <td><b>${esc(item.name)}</b></td>
-              <td><span class="badge ${categoryColorClass(item.category)}">${esc(item.category)}</span></td>
-              <td style="font-family:'Kanit';font-weight:600;">${item.stock} ${esc(item.unit)}</td>
-              <td>${item.lowStockThreshold ? item.lowStockThreshold+' '+esc(item.unit) : '<span class="muted">ไม่ตั้งค่า</span>'}</td>
-              <td><span class="stock-pill ${status}">${stockStatusLabel(status)}</span></td>
-              <td>
-                <div style="display:flex;align-items:center;gap:6px;">
-                  <button class="stepbtn" onclick="quickAdjustStock('${item.id}',-1)">−</button>
-                  <button class="stepbtn" onclick="quickAdjustStock('${item.id}',1)">+</button>
-                  <button class="btn btn-outline btn-sm" onclick="openStockAdjustForm('${item.id}')">ปรับ</button>
-                </div>
-              </td>
-              <td>${compound ? `<button class="btn btn-outline btn-sm" title="รายการนี้เป็นสูตรผสม ให้ใช้ปุ่มผสมสูตรที่หน้าวัตถุดิบแทน" onclick="setTab('items')">⚗️ ไปผสมสูตร</button>` : `<button class="btn btn-outline btn-sm" onclick="orderItem('${item.id}')">🛒 สั่งซื้อ</button>`}</td>
-              <td><button class="icon-btn" title="ประวัติรายการนี้" onclick="viewStockLog('${item.id}')">🕒</button></td>
-            </tr>`;
-          }).join('')}
-      </table>
-      </div>
-    </div>
+    ${bodyHtml}
   `;
 }
 function orderItem(itemId){
@@ -1272,7 +1331,7 @@ function viewStockLog(itemId){
 function renderSuppliers(){
   const list = state.suppliers;
   return `
-    ${pageHead('ผู้จัดจำหน่าย', `<button class="btn btn-primary" onclick="openSupplierForm()">+ เพิ่มผู้จัดจำหน่าย</button>`)}
+    ${pageHead('ฐานข้อมูล: ผู้จัดจำหน่าย', `<button class="btn btn-primary" onclick="openSupplierForm()">+ เพิ่มผู้จัดจำหน่าย</button>`)}
     <div class="card">
       <div class="table-wrap">
       <table>
