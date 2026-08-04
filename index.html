@@ -597,21 +597,33 @@ function pinSubmit(){
 
 /* ============================= ADMIN SHELL (ERP layout) ============================= */
 const NAV = [
-  {id:'dashboard', label:'แดชบอร์ด', icon:'📊', cc:'c1'},
-  {id:'sell', label:'ขาย / รายรับ', icon:'💰', cc:'c2'},
-  {id:'stock', label:'สต็อกคงเหลือ', icon:'📋', cc:'c10'},
-  {id:'shopping', label:'รายการซื้อของ', icon:'🛒', cc:'c5'},
-  {id:'expenses', label:'รายจ่าย', icon:'🧾', cc:'c7'},
-  {id:'menus', label:'สูตรเมนู & ต้นทุน', icon:'🍽️', cc:'c6'},
-  {id:'database', label:'ฐานข้อมูล', icon:'🗄️', cc:'c3', group:true, children:[
-    {id:'items', catFilter:'วัตถุดิบ', label:'วัตถุดิบ', icon:'🌾'},
-    {id:'items', catFilter:'วัสดุสิ้นเปลือง', label:'วัสดุสิ้นเปลือง', icon:'🧻'},
-    {id:'items', catFilter:'อุปกรณ์', label:'อุปกรณ์', icon:'🔧'},
-    {id:'suppliers', label:'ผู้จัดจำหน่าย', icon:'🚚'}
-  ]},
-  {id:'records', label:'ประวัติ/แก้ไขข้อมูล', icon:'🗂️', cc:'c8'},
-  {id:'settings', label:'ตั้งค่า', icon:'⚙️', cc:'c9'}
-];
+const CATEGORY_ICONS = {
+  'วัตถุดิบ': '🌾',
+  'วัสดุสิ้นเปลือง': '🧻',
+  'อุปกรณ์': '🔧'
+};
+function categoryIcon(cat){ return CATEGORY_ICONS[cat] || '🏷️'; }
+
+function buildNav(){
+  const categoryChildren = (state.config?.categories || []).map(cat => (
+    {id:'items', catFilter:cat, label:cat, icon:categoryIcon(cat)}
+  ));
+  return [
+    {id:'dashboard', label:'แดชบอร์ด', icon:'📊', cc:'c1'},
+    {id:'sell', label:'ขาย / รายรับ', icon:'💰', cc:'c2'},
+    {id:'stock', label:'สต็อกคงเหลือ', icon:'📋', cc:'c10'},
+    {id:'shopping', label:'รายการซื้อของ', icon:'🛒', cc:'c5'},
+    {id:'expenses', label:'รายจ่าย', icon:'🧾', cc:'c7'},
+    {id:'menus', label:'สูตรเมนู & ต้นทุน', icon:'🍽️', cc:'c6'},
+    {id:'database', label:'ฐานข้อมูล', icon:'🗄️', cc:'c3', group:true, children:[
+      ...categoryChildren,
+      {id:'suppliers', label:'ผู้จัดจำหน่าย', icon:'🚚'},
+      {action:true, label:'+ เพิ่มหมวดหมู่ใหม่', icon:'➕', onclick:'openQuickAddCategoryModal()'}
+    ]},
+    {id:'records', label:'ประวัติ/แก้ไขข้อมูล', icon:'🗂️', cc:'c8'},
+    {id:'settings', label:'ตั้งค่า', icon:'⚙️', cc:'c9'}
+  ];
+}
 function isNavChildActive(n){
   return n.group && n.children.some(c => ui.tab===c.id && (c.catFilter===undefined || ui.itemCategoryFilter===c.catFilter));
 }
@@ -626,6 +638,11 @@ function renderNavItem(n){
       </button>
       <div class="side-group-children ${isOpen?'open':''}">
         ${n.children.map(c=>{
+          if(c.action){
+            return `<button class="side-item side-item-sub" onclick="${c.onclick}">
+              <span class="sub-ic">${c.icon}</span>${c.label}
+            </button>`;
+          }
           const active = ui.tab===c.id && (c.catFilter===undefined || ui.itemCategoryFilter===c.catFilter);
           return `<button class="side-item side-item-sub ${active?'active':''}" onclick="setTab('${c.id}'${c.catFilter?`,'${esc(c.catFilter)}'`:''})">
             <span class="sub-ic">${c.icon}</span>${c.label}
@@ -633,6 +650,11 @@ function renderNavItem(n){
         }).join('')}
       </div>`;
   }
+  return `
+    <button class="side-item ${ui.tab===n.id?'active':''}" onclick="setTab('${n.id}')">
+      <span class="chip-ic ${n.cc}">${n.icon}</span>${n.label}
+    </button>`;
+}
   return `
     <button class="side-item ${ui.tab===n.id?'active':''}" onclick="setTab('${n.id}')">
       <span class="chip-ic ${n.cc}">${n.icon}</span>${n.label}
@@ -658,6 +680,7 @@ function renderAdminShell(){
     <div class="sidebar ${ui.sidebarOpen?'open':''}" id="sidebarEl">
       <div class="sidebar-logo"><img src="${LOGO}" alt="โลโก้"><div><div class="nm">งับเครป</div><div class="sub">Crepe Shop Admin</div></div></div>
       <div class="side-nav">
+        const NAV = buildNav();
         ${NAV.map(renderNavItem).join('')}
       </div>
       <div class="sidebar-foot">
@@ -1900,6 +1923,23 @@ async function savePins(){
   showToast('บันทึก PIN แล้ว');
 }
 async function addCategory(){
+  function openQuickAddCategoryModal(){
+  openModal('เพิ่มหมวดหมู่ใหม่', `
+    <p class="muted" style="margin-top:-6px;margin-bottom:12px;">หมวดหมู่ใหม่จะใช้ได้ทันทีทั้งในฐานข้อมูลและหน้าสต็อก</p>
+    <div class="field"><label>ชื่อหมวดหมู่ใหม่</label><input type="text" id="quickCatInput" placeholder="เช่น เครื่องดื่ม, บรรจุภัณฑ์"></div>
+    <button class="btn btn-primary btn-block" onclick="saveQuickAddCategory()">เพิ่มหมวดหมู่</button>
+  `);
+}
+async function saveQuickAddCategory(){
+  const val = document.getElementById('quickCatInput').value.trim();
+  if(!val){ showToast('กรุณาใส่ชื่อหมวดหมู่'); return; }
+  if(state.config.categories.includes(val)){ showToast('มีหมวดหมู่นี้อยู่แล้ว'); return; }
+  state.config.categories.push(val);
+  await storageSet('config', state.config);
+  closeModal();
+  showToast(`เพิ่มหมวดหมู่ "${val}" แล้ว`);
+  setTab('items', val);
+}
   const val = document.getElementById('newCatInput').value.trim();
   if(!val) return;
   if(!state.config.categories.includes(val)) state.config.categories.push(val);
