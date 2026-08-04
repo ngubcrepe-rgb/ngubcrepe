@@ -328,8 +328,8 @@ function fmtDateTime(iso){
    2. In the SQL editor, run the contents of supabase-schema.sql (provided alongside this file)
    3. Go to Project Settings > API and copy the "Project URL" and "anon public" key below
    ============================================================================= */
-const SUPABASE_URL = 'YOUR_SUPABASE_PROJECT_URL';       // e.g. https://xxxxx.supabase.co
-const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_PUBLIC_KEY';
+const SUPABASE_URL = 'https://gaguayyiwpphrnwxtysm.supabase.co';       // e.g. https://xxxxx.supabase.co
+const SUPABASE_ANON_KEY = 'sb_publishable_ckLVDeP6_ugBRJ4rPKC6yQ_K_mvuWMx';
 const supabaseClient = (SUPABASE_URL.startsWith('http') && window.supabase)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
