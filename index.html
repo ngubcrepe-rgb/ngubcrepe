@@ -596,7 +596,6 @@ function pinSubmit(){
 }
 
 /* ============================= ADMIN SHELL (ERP layout) ============================= */
-const NAV = [
 const CATEGORY_ICONS = {
   'วัตถุดิบ': '🌾',
   'วัสดุสิ้นเปลือง': '🧻',
@@ -624,8 +623,9 @@ function buildNav(){
     {id:'settings', label:'ตั้งค่า', icon:'⚙️', cc:'c9'}
   ];
 }
+
 function isNavChildActive(n){
-  return n.group && n.children.some(c => ui.tab===c.id && (c.catFilter===undefined || ui.itemCategoryFilter===c.catFilter));
+  return n.group && n.children.some(c => !c.action && ui.tab===c.id && (c.catFilter===undefined || ui.itemCategoryFilter===c.catFilter));
 }
 function renderNavItem(n){
   if(n.group){
@@ -650,6 +650,30 @@ function renderNavItem(n){
         }).join('')}
       </div>`;
   }
+  return `
+    <button class="side-item ${ui.tab===n.id?'active':''}" onclick="setTab('${n.id}')">
+      <span class="chip-ic ${n.cc}">${n.icon}</span>${n.label}
+    </button>`;
+}
+function toggleDbGroup(){ ui.dbGroupOpen = !ui.dbGroupOpen; render(); }
+
+function openQuickAddCategoryModal(){
+  openModal('เพิ่มหมวดหมู่ใหม่', `
+    <p class="muted" style="margin-top:-6px;margin-bottom:12px;">หมวดหมู่ใหม่จะใช้ได้ทันทีทั้งในฐานข้อมูลและหน้าสต็อก</p>
+    <div class="field"><label>ชื่อหมวดหมู่ใหม่</label><input type="text" id="quickCatInput" placeholder="เช่น เครื่องดื่ม, บรรจุภัณฑ์"></div>
+    <button class="btn btn-primary btn-block" onclick="saveQuickAddCategory()">เพิ่มหมวดหมู่</button>
+  `);
+}
+async function saveQuickAddCategory(){
+  const val = document.getElementById('quickCatInput').value.trim();
+  if(!val){ showToast('กรุณาใส่ชื่อหมวดหมู่'); return; }
+  if(state.config.categories.includes(val)){ showToast('มีหมวดหมู่นี้อยู่แล้ว'); return; }
+  state.config.categories.push(val);
+  await storageSet('config', state.config);
+  closeModal();
+  showToast(`เพิ่มหมวดหมู่ "${val}" แล้ว`);
+  setTab('items', val);
+}
   return `
     <button class="side-item ${ui.tab===n.id?'active':''}" onclick="setTab('${n.id}')">
       <span class="chip-ic ${n.cc}">${n.icon}</span>${n.label}
@@ -681,7 +705,7 @@ function renderAdminShell(){
       <div class="sidebar-logo"><img src="${LOGO}" alt="โลโก้"><div><div class="nm">งับเครป</div><div class="sub">Crepe Shop Admin</div></div></div>
       <div class="side-nav">
         const NAV = buildNav();
-        ${NAV.map(renderNavItem).join('')}
+        ${buildNav().map(renderNavItem).join('')}
       </div>
       <div class="sidebar-foot">
         <div class="role">เข้าสู่ระบบ: 👑 แอดมิน</div>
