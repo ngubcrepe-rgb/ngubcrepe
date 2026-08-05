@@ -674,17 +674,6 @@ async function saveQuickAddCategory(){
   showToast(`เพิ่มหมวดหมู่ "${val}" แล้ว`);
   setTab('items', val);
 }
-  return `
-    <button class="side-item ${ui.tab===n.id?'active':''}" onclick="setTab('${n.id}')">
-      <span class="chip-ic ${n.cc}">${n.icon}</span>${n.label}
-    </button>`;
-}
-  return `
-    <button class="side-item ${ui.tab===n.id?'active':''}" onclick="setTab('${n.id}')">
-      <span class="chip-ic ${n.cc}">${n.icon}</span>${n.label}
-    </button>`;
-}
-function toggleDbGroup(){ ui.dbGroupOpen = !ui.dbGroupOpen; render(); }
 function renderAdminShell(){
   let body='';
   if(ui.tab==='dashboard') body = renderDashboard();
@@ -704,7 +693,6 @@ function renderAdminShell(){
     <div class="sidebar ${ui.sidebarOpen?'open':''}" id="sidebarEl">
       <div class="sidebar-logo"><img src="${LOGO}" alt="โลโก้"><div><div class="nm">งับเครป</div><div class="sub">Crepe Shop Admin</div></div></div>
       <div class="side-nav">
-        const NAV = buildNav();
         ${buildNav().map(renderNavItem).join('')}
       </div>
       <div class="sidebar-foot">
@@ -1947,23 +1935,6 @@ async function savePins(){
   showToast('บันทึก PIN แล้ว');
 }
 async function addCategory(){
-  function openQuickAddCategoryModal(){
-  openModal('เพิ่มหมวดหมู่ใหม่', `
-    <p class="muted" style="margin-top:-6px;margin-bottom:12px;">หมวดหมู่ใหม่จะใช้ได้ทันทีทั้งในฐานข้อมูลและหน้าสต็อก</p>
-    <div class="field"><label>ชื่อหมวดหมู่ใหม่</label><input type="text" id="quickCatInput" placeholder="เช่น เครื่องดื่ม, บรรจุภัณฑ์"></div>
-    <button class="btn btn-primary btn-block" onclick="saveQuickAddCategory()">เพิ่มหมวดหมู่</button>
-  `);
-}
-async function saveQuickAddCategory(){
-  const val = document.getElementById('quickCatInput').value.trim();
-  if(!val){ showToast('กรุณาใส่ชื่อหมวดหมู่'); return; }
-  if(state.config.categories.includes(val)){ showToast('มีหมวดหมู่นี้อยู่แล้ว'); return; }
-  state.config.categories.push(val);
-  await storageSet('config', state.config);
-  closeModal();
-  showToast(`เพิ่มหมวดหมู่ "${val}" แล้ว`);
-  setTab('items', val);
-}
   const val = document.getElementById('newCatInput').value.trim();
   if(!val) return;
   if(!state.config.categories.includes(val)) state.config.categories.push(val);
